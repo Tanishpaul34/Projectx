@@ -28,55 +28,77 @@ const processReviews = async () => {
       console.log(`Processing reviews for user: ${profile.id}`);
       const newReviews = await fetchNewReviews();
 
-      for (const review of newReviews) {
-        // Check if review already exists
-        const { data: existingReview, error: existingError } = await supabase
-          .from('reviews')
-          .select('id')
-          .eq('google_review_id', review.google_review_id)
-          .single();
+      if (!newReviews || newReviews.length === 0) {
+        continue;
+      }
 
-        if (existingReview) {
-          console.log(`Review ${review.google_review_id} already exists. Skipping.`);
-          continue;
+      // Check which reviews already exist in a single query
+      const reviewIds = newReviews.map(r => r.google_review_id);
+      const { data: existingReviews, error: existingError } = await supabase
+        .from('reviews')
+        .select('google_review_id')
+        .in('google_review_id', reviewIds);
+
+      if (existingError) {
+        console.error('Error fetching existing reviews:', existingError);
+        continue;
+      }
+
+      const existingReviewIds = new Set(existingReviews.map(r => r.google_review_id));
+
+      const reviewsToProcess = newReviews.filter(r => {
+        if (existingReviewIds.has(r.google_review_id)) {
+          console.log(`Review ${r.google_review_id} already exists. Skipping.`);
+          return false;
         }
+        return true;
+      });
 
-        console.log(`Analyzing review ${review.google_review_id}...`);
+      if (reviewsToProcess.length === 0) {
+        continue;
+      }
 
-        // 3. Analyze sentiment and generate a response
+      console.log(`Analyzing ${reviewsToProcess.length} reviews concurrently...`);
+
+      // 3. Analyze sentiment and generate a response concurrently
+      const analysisPromises = reviewsToProcess.map(async (review) => {
         const analysis = await analyzeReviewAndDraftResponse(review.review_text, profile.brand_voice);
 
-        // Determine if we should post autonomously
         let status = 'Pending';
         if (profile.approval_mode === 'Fully Autonomous') {
-          // Attempt to post the reply
           const postResult = await postReplyToReview(review.google_review_id, analysis.drafted_response);
           if (postResult.success) {
             status = 'Posted';
           }
         }
 
-        // 4. Save review and AI analysis to database
+        return {
+          user_id: profile.id,
+          google_review_id: review.google_review_id,
+          review_text: review.review_text,
+          reviewer_name: review.reviewer_name,
+          rating: review.rating,
+          sentiment: analysis.sentiment,
+          sentiment_score: analysis.sentiment_score,
+          key_topics: analysis.key_topics,
+          urgency: analysis.urgency,
+          ai_suggested_response: analysis.drafted_response,
+          status: status
+        };
+      });
+
+      const processedReviews = await Promise.all(analysisPromises);
+
+      // 4. Bulk save reviews and AI analysis to database
+      if (processedReviews.length > 0) {
         const { error: insertError } = await supabase
           .from('reviews')
-          .insert({
-            user_id: profile.id,
-            google_review_id: review.google_review_id,
-            review_text: review.review_text,
-            reviewer_name: review.reviewer_name,
-            rating: review.rating,
-            sentiment: analysis.sentiment,
-            sentiment_score: analysis.sentiment_score,
-            key_topics: analysis.key_topics,
-            urgency: analysis.urgency,
-            ai_suggested_response: analysis.drafted_response,
-            status: status
-          });
+          .insert(processedReviews);
 
         if (insertError) {
-          console.error(`Error saving review ${review.google_review_id}:`, insertError);
+          console.error(`Error bulk saving ${processedReviews.length} reviews:`, insertError);
         } else {
-          console.log(`Successfully saved and processed review ${review.google_review_id}. Status: ${status}`);
+          console.log(`Successfully bulk saved ${processedReviews.length} reviews.`);
         }
       }
     }
