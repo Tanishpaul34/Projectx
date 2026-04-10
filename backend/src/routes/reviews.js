@@ -4,8 +4,17 @@ const { postReplyToReview } = require('../services/gbpService');
 
 const router = express.Router();
 const supabaseUrl = process.env.SUPABASE_URL || 'https://example.supabase.co';
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'anon_key';
-const supabase = createClient(supabaseUrl, supabaseKey);
+const supabaseKey = process.env.SUPABASE_ANON_KEY || 'anon_key';
+
+const getSupabaseClient = (req) => {
+  return createClient(supabaseUrl, supabaseKey, {
+    global: {
+      headers: {
+        Authorization: req.headers.authorization
+      }
+    }
+  });
+};
 
 // Fetch reviews for a specific user
 router.get('/:userId', async (req, res) => {
@@ -15,6 +24,8 @@ router.get('/:userId', async (req, res) => {
     if (!userId) {
       return res.status(400).json({ error: 'User ID is required' });
     }
+
+    const supabase = getSupabaseClient(req);
 
     const { data: reviews, error } = await supabase
       .from('reviews')
@@ -48,6 +59,8 @@ router.post('/post/:reviewId', async (req, res) => {
     const postResult = await postReplyToReview(reviewId, replyText);
 
     if (postResult.success) {
+      const supabase = getSupabaseClient(req);
+
       // Update database status
       const { data, error } = await supabase
         .from('reviews')
