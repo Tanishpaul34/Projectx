@@ -7,7 +7,7 @@ export default function Settings() {
   const [approvalMode, setApprovalMode] = useState('Manual Approval');
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<any>(null); // eslint-disable-line @typescript-eslint/no-explicit-any
 
   useEffect(() => {
     const fetchUserAndProfile = async () => {
