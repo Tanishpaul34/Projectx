@@ -3,8 +3,12 @@ const { createClient } = require('@supabase/supabase-js');
 const { postReplyToReview } = require('../services/gbpService');
 
 const router = express.Router();
-const supabaseUrl = process.env.SUPABASE_URL || 'https://example.supabase.co';
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 'anon_key';
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+if (!supabaseUrl || !supabaseKey) {
+  throw new Error('Supabase credentials (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY) must be provided in environment variables.');
+}
 const supabase = createClient(supabaseUrl, supabaseKey);
 
 // Fetch reviews for a specific user
