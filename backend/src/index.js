@@ -7,7 +7,24 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 
 // Middleware
-app.use(cors());
+const allowedOrigins = [
+  process.env.FRONTEND_URL,
+  process.env.APP_URL,
+  'http://localhost:3000'
+].filter(Boolean);
+
+const corsOptions = {
+  origin: function (origin, callback) {
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.indexOf(origin) !== -1) {
+      callback(null, true);
+    } else {
+      callback(null, false);
+    }
+  }
+};
+
+app.use(cors(corsOptions));
 app.use(express.json());
 
 // Routes
@@ -19,9 +36,13 @@ const { processReviews } = require('./worker');
 // Process reviews initially on startup for testing
 // processReviews();
 
-// Background job
-cron.schedule('*/30 * * * *', processReviews);
+if (require.main === module) {
+  // Background job
+  cron.schedule('*/30 * * * *', processReviews);
 
-app.listen(PORT, () => {
-  console.log(`Backend server running on port ${PORT}`);
-});
+  app.listen(PORT, () => {
+    console.log(`Backend server running on port ${PORT}`);
+  });
+}
+
+module.exports = app;
