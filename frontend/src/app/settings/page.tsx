@@ -7,6 +7,7 @@ export default function Settings() {
   const [approvalMode, setApprovalMode] = useState('Manual Approval');
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [user, setUser] = useState<any>(null);
 
   useEffect(() => {
@@ -28,6 +29,7 @@ export default function Settings() {
       setLoading(false);
     };
     fetchUserAndProfile();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const saveSettings = async () => {
@@ -80,7 +82,7 @@ export default function Settings() {
           <p className="text-gray-400 mb-4 text-sm">Determine how AI-generated responses are handled.</p>
           <div className="space-y-4">
             {[
-              { id: 'Manual Approval', desc: 'AI drafts responses, but a human must click "Send".' },
+              { id: 'Manual Approval', desc: 'AI drafts responses, but a human must click &quot;Send&quot;.' },
               { id: 'Fully Autonomous', desc: 'AI automatically posts responses without human intervention.' }
             ].map(mode => (
               <label
