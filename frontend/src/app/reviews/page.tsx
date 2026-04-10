@@ -3,10 +3,10 @@ import { useState, useEffect } from 'react';
 import { createClient } from '@/utils/supabase/client';
 
 export default function Reviews() {
-  const [reviews, setReviews] = useState<any[]>([]);
+  const [reviews, setReviews] = useState<any[]>([]); // eslint-disable-line @typescript-eslint/no-explicit-any
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
-  const [user, setUser] = useState<any>(null);
+  const [, setUser] = useState<any>(null); // eslint-disable-line @typescript-eslint/no-explicit-any
 
   useEffect(() => {
     const fetchUserAndReviews = async () => {
@@ -102,7 +102,7 @@ export default function Reviews() {
                 </div>
 
                 <p className="text-gray-300 italic bg-[#0a0a0a] p-4 border-l-4 border-[var(--color-neon-yellow)] mt-4">
-                  "{review.review_text}"
+                  &quot;{review.review_text}&quot;
                 </p>
 
                 {review.key_topics && review.key_topics.length > 0 && (
