@@ -16,8 +16,6 @@ app.use('/api/reviews', reviewRoutes);
 
 // Worker
 const { processReviews } = require('./worker');
-// Process reviews initially on startup for testing
-// processReviews();
 
 // Background job
 cron.schedule('*/30 * * * *', processReviews);
