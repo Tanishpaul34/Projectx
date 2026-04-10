@@ -28,15 +28,30 @@ const processReviews = async () => {
       console.log(`Processing reviews for user: ${profile.id}`);
       const newReviews = await fetchNewReviews();
 
-      for (const review of newReviews) {
-        // Check if review already exists
-        const { data: existingReview, error: existingError } = await supabase
-          .from('reviews')
-          .select('id')
-          .eq('google_review_id', review.google_review_id)
-          .single();
+      if (!newReviews || newReviews.length === 0) {
+          continue;
+      }
 
-        if (existingReview) {
+      // Bulk fetch existing reviews to avoid N+1 queries
+      const googleReviewIds = newReviews.map(r => r.google_review_id);
+      const { data: existingReviewsData, error: existingError } = await supabase
+        .from('reviews')
+        .select('google_review_id')
+        .in('google_review_id', googleReviewIds);
+
+      if (existingError) {
+        console.error('Error fetching existing reviews:', existingError);
+        continue;
+      }
+
+      // Create a Set for O(1) lookups
+      const existingReviewIdsSet = new Set(existingReviewsData.map(r => r.google_review_id));
+
+      const reviewsToInsert = [];
+
+      for (const review of newReviews) {
+        // Check if review already exists using the Set
+        if (existingReviewIdsSet.has(review.google_review_id)) {
           console.log(`Review ${review.google_review_id} already exists. Skipping.`);
           continue;
         }
@@ -56,10 +71,8 @@ const processReviews = async () => {
           }
         }
 
-        // 4. Save review and AI analysis to database
-        const { error: insertError } = await supabase
-          .from('reviews')
-          .insert({
+        // 4. Accumulate review and AI analysis for bulk insert
+        reviewsToInsert.push({
             user_id: profile.id,
             google_review_id: review.google_review_id,
             review_text: review.review_text,
@@ -71,13 +84,20 @@ const processReviews = async () => {
             urgency: analysis.urgency,
             ai_suggested_response: analysis.drafted_response,
             status: status
-          });
+        });
+      }
 
-        if (insertError) {
-          console.error(`Error saving review ${review.google_review_id}:`, insertError);
-        } else {
-          console.log(`Successfully saved and processed review ${review.google_review_id}. Status: ${status}`);
-        }
+      // Perform a single bulk insert
+      if (reviewsToInsert.length > 0) {
+          const { error: insertError } = await supabase
+            .from('reviews')
+            .insert(reviewsToInsert);
+
+          if (insertError) {
+            console.error(`Error during bulk saving reviews for profile ${profile.id}:`, insertError);
+          } else {
+            console.log(`Successfully saved and processed ${reviewsToInsert.length} reviews for profile ${profile.id}.`);
+          }
       }
     }
 
